@@ -1,0 +1,10 @@
+﻿AirMirror dùng phần lõi UxPlay đã chỉnh sửa (https://github.com/FDH2/UxPlay), theo giấy phép GPL phiên bản 3
+(toàn văn trong LICENSE.txt). Các thư viện trong thư mục core\bin lấy từ MSYS2 (https://packages.msys2.org),
+gồm GStreamer, FFmpeg, OpenSSL và các thư viện khác, mỗi thư viện theo giấy phép riêng của nó.
+
+Toàn bộ mã nguồn của AirMirror (giao diện, bộ cài và phần lõi đã chỉnh sửa) cũng theo giấy phép GPL phiên bản 3 và có tại
+https://github.com/ThanDongDatViett/AirMirror (nhánh main và nhánh uxplay-core).
+
+Phần chỉnh sửa UxPlay nằm trong file uxplay-airmirror.patch, áp dụng lên bản gốc ghi ở dòng đầu file đó.
+
+AirPlay, iPhone và Apple là nhãn hiệu của Apple Inc. AirMirror không phải sản phẩm của Apple.

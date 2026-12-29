@@ -1,0 +1,17 @@
+# the tools and the core have their own places, see README.md
+/msys64/
+/uxplay-src/
+# build results
+bin/
+obj/
+/packaging/stage/
+/packaging/out/
+/app/tools/fakecore.exe
+# measurements and local setup
+/diag/
+/lat/*
+!/lat/avsync.py
+!/lat/mdns.py
+/net-setup.ps1
+*.log
+*.lnk
