@@ -70,9 +70,12 @@
 #include "lib/stream.h"
 #include "lib/logger.h"
 #include "lib/crypto.h"
+#include "lib/h264_lowdelay.h"
+#include "lib/app_host.h"
 #include "renderers/video_renderer.h"
 #include "renderers/audio_renderer.h"
 #include "renderers/mux_renderer.h"
+#include "renderers/capture.h"
 #ifdef DBUS
 #include <dbus/dbus.h>
 #endif
@@ -105,6 +108,9 @@ static raop_t *raop = NULL;
 static logger_t *render_logger = NULL;
 static bool audio_sync = false;
 static bool video_sync = true;
+static bool lowlat = false;            /* AirMirror: low-latency mirror mode */
+static int64_t lowlat_offset = -80 * 1000000LL;  /* nsecs, relative to client presentation time */
+static bool audio_follows_video = true;
 static int64_t audio_delay_alac = 0;
 static int64_t audio_delay_aac = 0;
 static bool relaunch_video = false;
@@ -727,6 +733,24 @@ static BOOL WINAPI CtrlHandler(DWORD signal) {
         return FALSE;
     }
 }
+
+static void app_host_quit() {
+    g_idle_add(handle_signal, NULL);
+}
+
+static void app_host_command(const char *name, const char *arg) {
+    if (!strcmp(name, "snapshot")) {
+        capture_snapshot(arg);
+    } else if (!strcmp(name, "record")) {
+        capture_start(arg);
+    } else if (!strcmp(name, "stop-record")) {
+        capture_stop();
+    }
+}
+
+static void app_host_capture_event(const char *event, const char *arg) {
+    app_host::event("%s|%s", event, arg);
+}
 #else
 static void CtrlHandler(int signum) {
     cleanup();
@@ -1130,6 +1154,9 @@ static void print_info (char *name) {
     printf("          (option \"-pw\" after \"-pin\" overrides it, and vice versa)\n");
     printf("-vsync [x]Mirror mode: sync audio to video using timestamps (default)\n");
     printf("          x is optional audio delay: millisecs, decimal, can be neg.\n");
+    printf("-lowlat [n]  Low-latency mirroring: show frames n millisecs after the client's\n");
+    printf("          presentation time (n can be negative, default -80; larger is smoother)\n");
+    printf("          n >= 0 also synchronizes the sound with the video\n");
     printf("-vsync no Switch off audio/(server)video timestamp synchronization \n");
     printf("-async [x]Audio-Only mode: sync audio to client video (default: no)\n");
     printf("-async no Switch off audio/(client)video timestamp synchronization\n");
@@ -1751,6 +1778,32 @@ static void parse_arguments (int argc, char *argv[]) {
             fprintf(stderr,"invalid: option \"-scrsv\" is currently only implemented for Linux/*BSD systems with D-Bus service\n");
             exit(1);
 #endif
+#ifdef _WIN32
+        } else if (arg == "-apphost") {
+            if (!option_has_value(i, argc, arg, argv[i+1])) exit(1);
+            uintptr_t window = app_host::create_window((uintptr_t) strtoull(argv[++i], NULL, 10));
+            if (!window) {
+                fprintf(stderr, "invalid -apphost %s: not a window\n", argv[i]);
+                exit(1);
+            }
+            app_host::enabled = true;
+            video_renderer_set_window_handle(window);
+            app_host::watch_stdin(app_host_quit, app_host_command);
+#endif
+        } else if (arg == "-lowlat") {
+            lowlat = true;
+            if (i < argc - 1) {
+                char *end;
+                long n = strtol(argv[i + 1], &end, 10);
+                if (end != argv[i + 1] && *end == '\0') {
+                    i++;
+                    if (n < -1000 || n > 1000) {
+                        fprintf(stderr, "invalid -lowlat %s: must be between -1000 and 1000 millisecs\n", argv[i]);
+                        exit(1);
+                    }
+                    lowlat_offset = n * 1000000LL;
+                }
+            }
         } else if (arg == "-vsync") {
             video_sync = true;
 	    if (i <  argc - 1) {
@@ -2660,6 +2713,7 @@ extern "C" void video_reset(void *cls, reset_type_t type) {
         LOGD("video_reset: type = RTP_to_HLS_Shutdown");
         preserve_connections = true;
     case RESET_TYPE_RTP_SHUTDOWN:
+        app_host::event("stopped");
         LOGD("video_reset: type = RTP_Shutdown");      
         if (use_video) {
             video_renderer_stop();
@@ -2701,6 +2755,7 @@ extern "C" int video_set_codec_and_size(void *cls, video_codec_t codec, unsigned
     if (!use_video) {
         return 0;
     }
+    app_host::event("video|%d|%d", (int) width, (int) height);
     video_geometry_t geom;
     geom.width_source = (int) width_source;
     geom.height_source = (int) height_source;
@@ -2712,6 +2767,7 @@ extern "C" int video_set_codec_and_size(void *cls, video_codec_t codec, unsigned
 }
 
 extern "C" void display_pin(void *cls, char *pin) {
+    app_host::event("pin|%s", pin);
     int margin = 10;
     int spacing = 3;
     char *image = create_pin_display(pin, margin, spacing);
@@ -2761,6 +2817,7 @@ extern "C" void conn_destroy (void *cls) {
     open_connections--;
     LOGD("Open connections: %i", open_connections);
     if (open_connections == 0) {
+        app_host::event("disconnected");
         remote_clock_offset = 0;
         if (use_audio) {
             audio_renderer_stop();
@@ -2800,6 +2857,7 @@ extern "C" void conn_reset (void *cls, int reason) {
 }
 
 extern "C" void report_client_request(void *cls, char *deviceid, char * model, char *name, bool *admit) {
+    app_host::event("client|%s|%s", name, model);
     LOGI("connection request from %s (%s) with deviceID = %s\n", name, model, deviceid ? deviceid : "(no DeviceID)");
     if (restrict_clients && deviceid) {
         *admit = check_client(deviceid);
@@ -2830,12 +2888,20 @@ extern "C" void audio_process (void *cls, raop_ntp_t *ntp, audio_decode_struct *
     if (mux_to_file) {
         mux_renderer_push_audio(data->data, data->data_len, data->ntp_time_remote);
     }
+    if (data->ct == 8 && data->ntp_time_local) {
+        capture_push_audio(data->data, data->data_len, data->ntp_time_local);
+    }
     if (use_audio) {
         if (!remote_clock_offset) {
             uint64_t local_time = (data->ntp_time_local ? data->ntp_time_local : get_local_time());
             remote_clock_offset = local_time - data->ntp_time_remote;
         }
-        data->ntp_time_remote = data->ntp_time_remote + remote_clock_offset;
+        if (lowlat && audio_follows_video && data->ct == 8 && data->ntp_time_local) {
+            /* same clock and same delay as the video, so that lips and sound match */
+            data->ntp_time_remote = data->ntp_time_local + lowlat_offset;
+        } else {
+            data->ntp_time_remote = data->ntp_time_remote + remote_clock_offset;
+        }
         switch (data->ct) {
         case 2:
             /* for progress monitor (ALAC audio only) */
@@ -2864,6 +2930,23 @@ extern "C" void video_process (void *cls, raop_ntp_t *ntp, video_decode_struct *
     }
     if (mux_to_file) {
         mux_renderer_push_video(data->data, data->data_len, data->ntp_time_remote);
+    }
+    if (use_video && lowlat) {
+        static std::vector<uint8_t> fixed;
+        unsigned char *frame = data->data;
+        int frame_len = data->data_len;
+        if (!data->is_h265 && h264_lowdelay::rewrite_access_unit(frame, (size_t) frame_len, fixed)) {
+            LOGD("low-latency: rewrote H264 SPS (no frame reordering)");
+            frame = fixed.data();
+            frame_len = (int) fixed.size();
+        }
+        uint64_t pts = data->ntp_time_local ? data->ntp_time_local + lowlat_offset : get_local_time();
+        uint64_t early = video_renderer_render_buffer(frame, &frame_len, &(data->nal_count), &pts);
+        if (early) {   /* before the pipeline started: show it immediately */
+            pts += early;
+            video_renderer_render_buffer(frame, &frame_len, &(data->nal_count), &pts);
+        }
+        return;
     }
     if (use_video) {
         if (!remote_clock_offset) {
@@ -3716,8 +3799,22 @@ int main (int argc, char *argv[]) {
     logger_set_callback(render_logger, log_callback, NULL);
     logger_set_level(render_logger, log_level);
 
+    /* in low-latency mode sound is played on arrival; with a delay >= 0 (smooth) it is synchronized */
+    audio_follows_video = lowlat ? (lowlat_offset >= 0) : video_sync;
+    if (app_host::enabled) {
+        capture_init(app_host_capture_event, lowlat ? lowlat_offset : 0);
+    }
+    if (lowlat) {
+        video_sync = true;
+        video_renderer_set_lowlat(true);
+        if (videosink == "d3d12videosink" || videosink == "d3d11videosink") {
+            /* a late frame is shown at once instead of being dropped */
+            videosink_options.append(" max-lateness=-1 qos=false processing-deadline=0");
+        }
+    }
+
     if (use_audio) {
-        audio_renderer_init(render_logger, audiosink.c_str(), &audio_sync, &video_sync, audio_rtp_pipeline.c_str());
+        audio_renderer_init(render_logger, audiosink.c_str(), &audio_sync, &audio_follows_video, audio_rtp_pipeline.c_str());
     } else {
         LOGI("audio_disabled");
     }
@@ -3815,6 +3912,7 @@ int main (int argc, char *argv[]) {
     reconnect:
     compression_type = 0;
     close_window = new_window_closing_behavior;
+    app_host::event("ready");
     main_loop();
     if (relaunch_video) {
         if (reset_httpd) {
@@ -3855,6 +3953,8 @@ int main (int argc, char *argv[]) {
 }
  
 static void cleanup() {
+    capture_detach();
+    capture_wait();
     if (use_audio) {
         audio_renderer_destroy();
     }

@@ -23,6 +23,7 @@
 #include <gst/gst.h>
 #include <gst/app/gstappsrc.h>
 #include "video_renderer.h"
+#include "capture.h"
 #include <gst/video/videooverlay.h>
 
 static uintptr_t external_window_handle = 0;
@@ -60,6 +61,7 @@ static GstClockTime gst_video_pipeline_base_time = GST_CLOCK_TIME_NONE;
 static logger_t *logger = NULL;
 static bool first_packet = false;
 static bool sync = false;
+static bool lowlat = false;
 static bool hls_video = false;
 #ifdef X_DISPLAY_FIX
 static bool use_x11 = false;
@@ -440,6 +442,10 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
             GstClock *clock = gst_system_clock_obtain();
             g_object_set(clock, "clock-type", GST_CLOCK_TYPE_REALTIME, NULL);
             gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);
+            if (lowlat) {
+                /* timestamps already include the wanted delay: do not add decoder/sink latency */
+                gst_pipeline_set_latency(GST_PIPELINE_CAST(renderer_type[i]->pipeline), 0);
+            }
             renderer_type[i]->appsrc = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "video_source");
             g_assert(renderer_type[i]->appsrc);
             g_object_set(renderer_type[i]->appsrc, "caps", caps, "stream-type", 0, "is-live", TRUE, "format", GST_FORMAT_TIME, NULL);
@@ -678,6 +684,10 @@ uint64_t video_renderer_render_buffer(unsigned char* data, int *data_len, int *n
     return 0;
 }
 
+void video_renderer_set_lowlat(bool enable) {
+    lowlat = enable;
+}
+
 void video_renderer_flush() {
 }
 
@@ -697,6 +707,7 @@ void video_renderer_hls_ready() {
 void video_renderer_stop() {
     if (renderer) {
         logger_log(logger, LOGGER_DEBUG,"video_renderer_stop");
+        capture_detach();
         if (renderer->appsrc) {
             gst_app_src_end_of_stream (GST_APP_SRC(renderer->appsrc));
         }
@@ -733,9 +744,10 @@ void video_renderer_set_track_metadata(const char *title, const char *artist, co
     g_string_free(metadata, TRUE);
 }
 
-static void video_renderer_destroy_instance(video_renderer_t *renderer) {
+static void video_renderer_destroy_instance(video_renderer_t *renderer, bool unused) {
     if (renderer) {
         logger_log(logger, LOGGER_DEBUG,"destroying renderer instance %p codec=%s ", renderer, renderer->codec);
+        if (!unused) capture_detach();
         GstState state;
         GstStateChangeReturn ret;
         gst_element_get_state(renderer->pipeline, &state, NULL, 100 * GST_MSECOND);
@@ -784,7 +796,7 @@ static void video_renderer_destroy_instance(video_renderer_t *renderer) {
 void video_renderer_destroy() {
     for (int i = 0; i < n_renderers; i++) {
         if (renderer_type[i]) {
-            video_renderer_destroy_instance(renderer_type[i]);
+            video_renderer_destroy_instance(renderer_type[i], false);
             renderer_type[i] = NULL;
         }
     }
@@ -1124,7 +1136,14 @@ int video_renderer_choose_codec_and_size (bool video_is_jpeg, bool video_is_h265
         if (renderer_type[i]) {
             video_renderer_t *renderer_unused = renderer_type[i];
             renderer_type[i] = NULL;
-            video_renderer_destroy_instance(renderer_unused);
+            video_renderer_destroy_instance(renderer_unused, true);
+        }
+    }
+    if (!video_is_jpeg) {
+        GstElement *videosink = gst_bin_get_by_interface(GST_BIN(renderer->pipeline), GST_TYPE_VIDEO_OVERLAY);
+        if (videosink) {
+            capture_attach(videosink);
+            gst_object_unref(videosink);
         }
     }
     return 0;
