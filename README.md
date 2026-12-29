@@ -13,7 +13,7 @@ Chiếu màn hình iPhone lên máy tính Windows qua Wi-Fi, không cần cài g
 1. Vào trang [Releases](https://github.com/ThanDongDatViett/AirMirror/releases) và tải file `AirMirror-Setup-...exe`.
 2. Chạy file vừa tải. Nếu Windows hiện cảnh báo màu xanh, bấm **More info** rồi **Run anyway**. Cảnh báo xuất hiện vì app chưa có chữ ký số.
 3. Đồng ý khi Windows hỏi quyền quản trị, rồi làm theo hướng dẫn.
-4. Mở **Cài đặt Windows → Mạng và Internet**, chọn mạng đang dùng và đặt là **Mạng riêng tư (Private)**.
+4. Mở **Cài đặt Windows → Mạng và Internet**, chọn mạng đang dùng và đặt là **Mạng riêng tư (Private)**. Xem [hướng dẫn có hình](docs/Huong-dan-dat-mang-Private.pdf).
 
 ## Sử dụng
 

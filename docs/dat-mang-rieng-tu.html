@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>AirMirror: đặt mạng Riêng tư (Private)</title>
+<style>
+@page{size:A4;margin:14mm 16mm}
+*{box-sizing:border-box}
+body{font:11pt/1.5 "Segoe UI",sans-serif;color:#1c2330;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{font-size:21pt;line-height:1.2;margin:0 0 2mm;color:#12346b}
+h2{font-size:14.5pt;margin:0 0 2mm;color:#12346b}
+p{margin:0 0 3mm}
+.lead{font-size:11.5pt;color:#444f63}
+.page2{break-before:page}
+.step{display:grid;grid-template-columns:1fr 92mm;gap:7mm;align-items:center;padding:4mm 0;border-top:1px solid #dbe1ea;break-inside:avoid}
+.step b.n{display:inline-block;width:8mm;height:8mm;border-radius:50%;background:#2563eb;color:#fff;text-align:center;line-height:8mm;margin-right:2mm}
+.step .t{font-weight:600;font-size:12pt;margin-bottom:1.5mm}
+.win{border:1px solid #c3cbd8;border-radius:7px;background:#f3f5f9;font-size:9pt;line-height:1.35;overflow:hidden}
+.bar{background:#fff;border-bottom:1px solid #dde2ea;padding:1.6mm 3mm;color:#5a6577}
+.in{padding:3mm}
+.row{background:#fff;border:1px solid #dfe4ec;border-radius:5px;padding:2mm 3mm;margin-bottom:1.6mm;display:flex;justify-content:space-between;align-items:center}
+.row small,.opt small{display:block;color:#657084;font-size:8pt}
+.hit{outline:2.5px solid #e11d48;outline-offset:1px}
+.opt{padding:1.6mm 0;display:flex;gap:2.5mm}
+.o{flex:none;width:4mm;height:4mm;border:1.5px solid #7b8698;border-radius:50%;margin-top:.5mm}
+.o.on{border:1.3mm solid #2563eb}
+.k{display:inline-block;border:1px solid #aab4c4;border-bottom-width:2px;border-radius:4px;padding:0 2mm;background:#fff;font-weight:600}
+.box{border-radius:6px;padding:3mm 4mm;margin:4mm 0 0;break-inside:avoid}
+.warn{background:#fff4e0;border:1px solid #f0c987}
+.ok{background:#e8f6ee;border:1px solid #a7d9bb}
+.cap{font-size:8.5pt;color:#657084;margin:2mm 0 3mm}
+ul{margin:0;padding-left:5mm} li{margin-bottom:1mm}
+</style></head><body>
+<h1>Đặt mạng thành Riêng tư (Private) để dùng AirMirror</h1>
+<p class="lead">Nếu iPhone không thấy máy tính, thường là vì Windows đang coi mạng của bạn là mạng công cộng và chặn kết nối. Bạn chỉ cần đổi một lần cho mỗi mạng.</p>
+<h2>Windows 11</h2>
+<p class="cap">Hình vẽ minh họa, khung đỏ là chỗ cần bấm. Chữ trên máy bạn có thể khác một chút tùy phiên bản và ngôn ngữ Windows.</p>
+<div class="step"><div><div class="t"><b class="n">1</b>Mở Cài đặt</div>Bấm cùng lúc phím <span class="k">Windows</span> và phím <span class="k">I</span>, rồi chọn <b>Network &amp; internet</b> (Mạng và Internet) ở cột bên trái.</div>
+<div class="win"><div class="bar">Settings (Cài đặt)</div><div class="in"><div class="row">System</div><div class="row">Bluetooth &amp; devices</div><div class="row hit"><b>Network &amp; internet</b></div></div></div></div>
+<div class="step"><div><div class="t"><b class="n">2</b>Mở thông tin mạng đang dùng</div>Dùng Wi-Fi: bấm <b>Wi-Fi</b>, rồi bấm dòng <b>… properties</b> có tên mạng của bạn.<br>Dùng dây mạng: bấm <b>Ethernet</b>.</div>
+<div class="win"><div class="bar">Network &amp; internet › Wi-Fi</div><div class="in"><div class="row"><span>Wi-Fi</span><span>On</span></div><div class="row hit"><span><b>Tên Wi-Fi nhà bạn properties</b><small>Connected, secured</small></span><span>›</span></div></div></div></div>
+<div class="step"><div><div class="t"><b class="n">3</b>Chọn Private network</div>Ở mục <b>Network profile type</b> (Loại hồ sơ mạng), chọn <b>Private network</b> (Mạng riêng tư). Windows lưu ngay, không cần bấm thêm nút nào.</div>
+<div class="win"><div class="bar">Network profile type</div><div class="in"><div class="opt"><span class="o"></span><span>Public network (Recommended)<small>Máy tính ẩn với các thiết bị khác</small></span></div><div class="opt hit" style="padding-left:1.5mm"><span class="o on"></span><span><b>Private network</b><small>Các thiết bị cùng mạng thấy được máy tính</small></span></div></div></div></div>
+<div class="box warn"><b>Chỉ chọn Riêng tư với mạng bạn tin cậy,</b> như mạng ở nhà. Ở quán cà phê, sân bay hay khách sạn, hãy để Public network.</div>
+
+<div class="page2"><h2>Windows 10</h2>
+<div class="step"><div><div class="t"><b class="n">1</b>Mở Cài đặt mạng</div>Bấm cùng lúc phím <span class="k">Windows</span> và phím <span class="k">I</span>, rồi chọn <b>Network &amp; Internet</b> (Mạng và Internet).</div>
+<div class="win"><div class="bar">Windows Settings</div><div class="in"><div class="row">Devices</div><div class="row hit"><b>Network &amp; Internet</b></div></div></div></div>
+<div class="step"><div><div class="t"><b class="n">2</b>Mở thông tin mạng đang dùng</div>Bấm <b>Wi-Fi</b> hoặc <b>Ethernet</b> ở cột trái, rồi bấm vào tên mạng đang kết nối.</div>
+<div class="win"><div class="bar">Network &amp; Internet › Wi-Fi</div><div class="in"><div class="row hit"><span><b>Tên Wi-Fi nhà bạn</b><small>Connected, secured</small></span></div></div></div></div>
+<div class="step"><div><div class="t"><b class="n">3</b>Chọn Private</div>Ở mục <b>Network profile</b> (Hồ sơ mạng), chọn <b>Private</b> (Riêng tư).</div>
+<div class="win"><div class="bar">Network profile</div><div class="in"><div class="opt"><span class="o"></span><span>Public</span></div><div class="opt hit" style="padding-left:1.5mm"><span class="o on"></span><span><b>Private</b></span></div></div></div></div>
+<div class="box ok"><h2>Kết nối iPhone</h2><ul><li>Mở AirMirror trên máy tính.</li><li>Trên iPhone, mở Trung tâm điều khiển, bấm <b>Phản chiếu màn hình</b> (Screen Mirroring).</li><li>Chọn <b>AirMirror</b>.</li></ul></div>
+<div class="box" style="background:#f3f5f9;border:1px solid #d5dce7"><h2>iPhone vẫn không thấy máy tính?</h2><ul>
+<li>Kiểm tra iPhone và máy tính dùng chung một Wi-Fi hoặc router. Wi-Fi dành cho khách thường chặn các máy thấy nhau.</li>
+<li>Tắt VPN trên cả iPhone và máy tính.</li>
+<li>Đóng AirMirror rồi mở lại, sau đó tắt và bật lại Wi-Fi trên iPhone.</li>
+<li>Nếu máy có phần mềm diệt virus kèm tường lửa riêng, hãy cho phép AirMirror trong phần mềm đó.</li></ul></div>
+<p class="cap" style="margin-top:4mm">Tải AirMirror: https://github.com/ThanDongDatViett/AirMirror/releases/latest</p></div>
+</body></html>
